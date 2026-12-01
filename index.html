@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>App IMEDCO · IMEDCO Caribe IPS</title>
+<meta name="description" content="Portal del personal de IMEDCO Caribe IPS">
+<meta name="theme-color" content="#0B4F9C">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="App IMEDCO">
+<style>
+  html, body { margin: 0; height: 100%; background: #F4F7FB; }
+  #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .3s; }
+  #app.listo { opacity: 1; }
+  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0B4F9C; transition: opacity .3s; }
+  #carga img { width: 110px; height: 110px; animation: lat 1.4s ease-in-out infinite; }
+  #carga b { font-size: 14px; letter-spacing: .16em; }
+  #carga span { font-size: 13px; color: #4A5D73; }
+  @keyframes lat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+</style>
+</head>
+<body>
+<div id="carga" role="status">
+  <img src="/icon-192.png" alt="">
+  <b>IMEDCO CARIBE IPS</b>
+  <span>Cargando…</span>
+</div>
+<iframe id="app" title="App IMEDCO" allow="clipboard-write; camera; geolocation"
+  src="https://script.google.com/macros/s/AKfycbytpJF1u_mjJhyREpG8uqBx-UodNHBXZUGWya77ibQDjlfJoZ6ri842oBOHAK_i7y12lA/exec"></iframe>
+<script>
+  var f = document.getElementById('app'), c = document.getElementById('carga');
+  f.addEventListener('load', function () { f.className = 'listo'; c.style.opacity = '0'; setTimeout(function () { c.style.display = 'none'; }, 350); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+</script>
+</body>
+</html>
