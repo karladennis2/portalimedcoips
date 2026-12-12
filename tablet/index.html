@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Asistencia · IMEDCO Caribe IPS</title><meta charset="utf-8"><base target="_top">
+<html lang="es"><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><link rel="manifest" href="/tablet/manifest.webmanifest"><meta name="theme-color" content="#0E2240"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="/icon-192.png"><title>Asistencia · IMEDCO Caribe IPS</title><meta charset="utf-8"><base target="_top">
 <style>
 *{box-sizing:border-box;font-family:"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:#eef2f6;color:#1f2937;height:100%}
@@ -447,7 +447,7 @@ function enviarRapido(r, mot, ED, foto, firma) {
     '<div style="margin:8px 0;font-size:20px"><span class="tipo ' + r.tipo + '">' + (NOMT[r.tipo] || r.tipo) + '</span> a las ' + esc(hora) + '</div><div id="msg" style="color:#6b7280">Guardando…</div>' +
     '<button class="btn gris" id="fin" style="max-width:340px;margin:20px auto 0">Listo</button></div>';
   var salir = function () { if (yo === MK_VIVO) MK_VIVO++; inicio(); };
-  $('#fin').onclick = salir; clearTimeout(volverT); volverT = setTimeout(salir, 6000);
+  $('#fin').onclick = salir; clearTimeout(volverT); volverT = setTimeout(salir, 10000);
   tabEnviar(MK, 15000).then(function (x) {
     if (yo !== MK_VIVO) return; /* la persona ya se fue: lo demas le sale en la proxima marca */
     if (x && x.__cola) { if ($('#msg')) $('#msg').innerHTML = 'Quedó guardada en la tablet y se envía sola.'; return; }
@@ -554,7 +554,7 @@ function carneHome() {
       ocupado = true;
       leer(v).then(function (txt) {
         ocupado = false; txt = String(txt || '').trim().toUpperCase();
-        if (/^IMC-[0-9A-Z]+-[0-9A-Z]+$/.test(txt)) { clearTimeout(HOME_PAUSA); CDIAG.inicio = Date.now() - 1000; return carneLeido(txt); }
+        if (/^IMC-[0-9A-Z]+-[0-9A-Z]+$/.test(txt)) { clearTimeout(HOME_PAUSA); return carneRapido(txt); }
         if (txt) { $('#msg').innerHTML = '<div class="err">Ese código no es un carné de IMEDCO.</div>'; CLOOP = setTimeout(paso, 1200); } else CLOOP = setTimeout(paso, 250);
       }, function () { ocupado = false; CLOOP = setTimeout(paso, 400); });
     };
@@ -563,6 +563,53 @@ function carneHome() {
 }
 
 function listaEspera() { clearTimeout(LISTA_T); if (CARNE_ON && !camMala()) LISTA_T = setTimeout(function () { if (!SEL) inicio(); }, 90000); }
+
+/* ===== 12/12/2026 MARCA INSTANTANEA (NO BORRAR, pedido de Karla: que la tablet se sienta como una app, sin esperar a Google) =====
+   El Portal manda en tabLista la huella (SHA-256 de 'imedco|' + codigo) del carne de cada persona. Al leer un carne la tablet lo reconoce
+   aqui mismo, decide ENTRADA / SALIDA / REGRESO con lo que ya sabe (y si esta adentro pregunta almuerzo o salida sin esperar), muestra
+   «Listo» de una vez y manda UNA sola consulta (tabMarcar) por detras. El Portal vuelve a comprobar el carne y el tipo; si pide un motivo
+   o algo mas, sale en la pantalla mientras la persona sigue ahi. Si el carne no esta en la lista, se usa el camino de siempre. */
+function sha256hex(s) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+function carneRapido(code) {
+  carneParar(); clearTimeout(volverT); clearTimeout(HOME_PAUSA);
+  if (!window.crypto || !crypto.subtle) return carneLeido(code);
+  return sha256hex('imedco|' + code).then(function (h) {
+    var p = PER.filter(function (x) { return x.ch && x.ch === h; })[0];
+    if (!p) return carneLeido(code);
+    carneLog('LEIDO', (CDIAG.forma || 'camara') + ' rapido ' + Math.round((Date.now() - CDIAG.inicio) / 1000) + ' s', code, CDIAG.lector);
+    SEL = { id: p.id, nombre: p.nombre, n: 4 }; PIN = code; ACC = '';
+    PREP = { nombre: p.nombre, corto: p.corto, area: p.area, tipo: p.alm ? 'REGRESO' : p.dentro ? 'SALIDA' : 'ENTRADA', opciones: (p.dentro && !p.alm) ? ['ALMUERZO', 'SALIDA'] : [], bloqueo: '', desde: '', almMin: 60 };
+    if (PREP.opciones.length > 1) return eligeRapido();
+    enviarRapido(PREP, '', {}, '', '');
+  }).catch(function () { carneLeido(code); });
+}
+function eligeRapido() {
+  clearTimeout(volverT); volverT = setTimeout(inicio, 60000);
+  var r = PREP;
+  $('#app').innerHTML = '<div class="card c"><div class="nom">' + esc(r.nombre) + '</div><div style="font-size:18px">¿Qué va a marcar?</div>' +
+    '<div class="elige"><button id="e-alm" style="background:#1f5f99">Salir a almorzar<br><small style="font-weight:500;font-size:14px">Tiene ' + (r.almMin || 60) + ' minutos</small></button><button id="e-sal" style="background:#b45309">Terminar mi turno<br><small style="font-weight:500;font-size:14px">Salida</small></button></div>' +
+    '<button class="btn gris" id="cancel" style="margin-top:14px">Cancelar</button></div>';
+  $('#cancel').onclick = inicio;
+  $('#e-alm').onclick = function () { ACC = 'ALMUERZO'; PREP.tipo = 'ALMUERZO'; enviarRapido(PREP, '', {}, '', ''); };
+  $('#e-sal').onclick = function () { ACC = 'SALIDA'; PREP.tipo = 'SALIDA'; enviarRapido(PREP, '', {}, '', ''); };
+}
+/* ===== 12/12/2026 MODO APP (NO BORRAR): instalable a pantalla completa, pantalla siempre encendida y boton «Instalar como app» ===== */
+(function () {
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {}); } catch (e) {}
+  var lock = null;
+  function pedir() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { lock = l; }).catch(function () {}); } catch (e) {} }
+  document.addEventListener('visibilitychange', pedir); pedir();
+  var ev = null, app = false;
+  try { app = window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); ev = e; if (app || document.getElementById('instalar')) return;
+    var b = document.createElement('button'); b.id = 'instalar'; b.textContent = 'Instalar como app';
+    b.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9999;border:0;border-radius:10px;padding:10px 14px;font:600 14px sans-serif;background:#0E2240;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+    b.onclick = function () { if (!ev) return; ev.prompt(); ev.userChoice.then(function () { b.remove(); ev = null; }); };
+    document.body.appendChild(b);
+  });
+  window.addEventListener('appinstalled', function () { var b = document.getElementById('instalar'); if (b) b.remove(); });
+})();
 </script><script>/* ===== IMEDCO · íconos en lugar de emojis (01/12/2026) ===== */
 (function () {
   if (window.__imxUI) return; window.__imxUI = 1;
